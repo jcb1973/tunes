@@ -1,0 +1,11 @@
+.creds
+data/
+node_modules/
+.DS_Store
+*.db*
+*.sqlite*
+*.m4a
+*.apkg
+*.mp3
+!mp3/*.mp3
+mcp/test-*/

@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tune book</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;padding:20px 16px 50px;max-width:680px;background:#faf7ef;color:#183d39;font:16px system-ui,sans-serif}
+header,nav,.row{display:flex;align-items:center;gap:10px}header{justify-content:space-between;margin-bottom:18px}
+h1,h2{font-family:Georgia,serif;margin:0;font-weight:normal;letter-spacing:-.03em}h1{font-size:30px}h1 span{color:#ae482a}
+button,input,textarea,select{font:inherit;color:inherit;border:1px solid #ccc9bc;border-radius:10px;background:#fffcf6;padding:10px 12px;min-height:44px}
+button{cursor:pointer;font-weight:600}button:hover{filter:brightness(.94)}
+section{text-align:center;background:#164942;color:white;border-radius:18px;padding:26px 14px 14px}
+h2{font-size:clamp(26px,6vw,38px);overflow-wrap:anywhere;margin-bottom:22px}
+nav{justify-content:center}nav button{background:transparent;border-color:#80a6a0;flex:1;max-width:190px}
+#play{background:#ffcf88;color:#173b36;border-color:transparent}
+details{margin-top:7px}summary{cursor:pointer;padding:9px;color:#e5efea;font-size:15px}
+textarea{width:100%;color:#183d39;font:clamp(13px,3.8vw,16px)/1.5 monospace;resize:vertical}
+.row{margin:22px 0 12px}input{flex:1;min-width:0}small{color:#536965}
+#list{margin-top:8px}#list button{display:flex;width:100%;align-items:center;text-align:left;background:transparent;border:0;border-top:1px solid #dedacc;border-radius:0;font-weight:500;gap:12px;padding:12px 10px;overflow-wrap:anywhere}
+#list button:hover,#list [aria-current=true]{background:#e5eee7}
+b{margin-left:auto;background:#ede8db;border-radius:6px;min-width:32px;text-align:center;padding:3px 6px;font-size:14px}
+#list [aria-current=true] b{background:#164942;color:white}
+footer{margin-top:20px;font-size:14px;color:#536965}
+</style>
+<header><h1><span>♫</span> Tune book</h1></header>
+<section>
+<h2 id="title"></h2>
+<nav><button id="play">▶ Play melody</button><button id="random">Random tune</button></nav>
+<details id="panel"><summary>Chords</summary><textarea readonly rows="7" id="chords" aria-label="Chords"></textarea></details>
+</section>
+<div class="row"><input type="search" id="search" aria-label="Search tunes" placeholder="Find a tune"><select id="key" aria-label="Filter by key"></select></div>
+<small id="count"></small>
+<div id="list"></div>
+<footer>Suggested backup chords. Two chords in one bar share it equally.</footer>
+<audio id="audio" preload="none"></audio>
+<script>
+const $=id=>document.getElementById(id), audio=$('audio'), search=$('search'), key=$('key');
+const tunes=new Map(),notes=new Map();
+let current,visible=[];
+const fold=s=>s.toLowerCase().replace(/['’]/g,'');
+const parts=s=>s.match(/^(.*?)\s*\(([^()]+)\)$/)?.slice(1) || [s,''];
+function filters(){
+ const old=key.value;
+ key.replaceChildren(new Option('All keys',''));
+ for(const k of [...new Set([...tunes.keys()].map(s=>parts(s)[1]).filter(Boolean))].sort())key.add(new Option(k,k));
+ key.value=old;
+}
+function list(){
+ visible=[...tunes.keys()].filter(s=>fold(s).includes(fold(search.value.trim()))&&(!key.value||parts(s)[1]===key.value)).sort((a,b)=>a.localeCompare(b));
+ $('count').textContent=visible.length===1?'1 tune':visible.length+' tunes';
+ $('random').disabled=!visible.length;
+ $('list').replaceChildren(...visible.map(s=>{
+ const [name,k]=parts(s),btn=document.createElement('button');
+ btn.textContent=name;
+ if(k){let badge=document.createElement('b');badge.textContent=k;btn.append(badge)}
+ btn.setAttribute('aria-current',s===current);
+ btn.onclick=()=>{selectTune(s);window.scrollTo(0,0)};
+ return btn;
+ }));
+}
+function selectTune(s){
+ audio.pause();audio.removeAttribute('src');audio.load();
+ syncPlayButton();
+ current=s;$('title').textContent=s;$('panel').open=false;
+ $('chords').value=notes.get(s)||'';list();
+}
+function filter(){list();if(visible.length&&!visible.includes(current))selectTune(visible[0])}
+search.oninput=key.onchange=filter;
+$('random').onclick=()=>{
+ const pool=visible.filter(s=>s!==current);
+ selectTune(pool[Math.floor(Math.random()*pool.length)]||current);
+};
+function syncPlayButton(){
+ $('play').textContent=audio.paused||audio.ended?'▶ Play melody':'Ⅱ Pause';
+}
+audio.onplay=audio.onpause=audio.onended=syncPlayButton;
+$('play').onclick=async()=>{
+ if(!audio.paused)return audio.pause();
+ const src=tunes.get(current);
+ if(!audio.src)audio.src=src;
+ try{await audio.play()}catch(e){if(e.name!=='AbortError')alert('This browser could not play the recording.')}
+};
+async function load(){
+ if(location.hash)history.replaceState(null,'','/');
+ const response=await fetch('/library');
+ const {rows}=await response.json();
+ for(const {title,id,chords} of rows){
+  notes.set(title,chords||'No chords yet.');
+  tunes.set(title,'/audio/'+id);
+ }
+ filters();selectTune([...tunes.keys()].sort()[0]);
+}
+load().catch(()=>$('title').textContent='Could not load tunes. Please reload.');
+</script></html>
