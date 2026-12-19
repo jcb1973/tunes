@@ -1,6 +1,8 @@
 # [Tune Book](https://tunes.jcb1973.dev)
 
-Search by title or key, then select a tune. Uncheck “Autoplay?” to wait until you press Play melody. Your browser remembers the setting. Reset takes you back to the start without changing whether the tune is playing or paused. Open Chords for suggested A and B parts.
+Search by title or key, then select a tune. Uncheck “Autoplay?” to wait until you press Play melody. Your browser remembers the setting.
+
+Press Space to play or pause. Reset takes you back to the start without changing whether the tune is playing or paused. Open Chords for suggested A and B parts.
 
 ## Run locally
 

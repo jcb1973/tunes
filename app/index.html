@@ -32,7 +32,7 @@ footer{margin-top:20px;font-size:14px;color:#536965}
 <h2 id="title"></h2>
 <div class="controls">
 <button id="reset" title="Back to the start">↤ Reset</button>
-<button id="play">▶ Play melody</button>
+<button id="play" title="Play or pause (Space)" aria-keyshortcuts="Space">▶ Play melody</button>
 </div>
 <div class="options">
 <details id="panel"><summary>Chords</summary><textarea readonly rows="7" id="chords" aria-label="Chords"></textarea></details>
@@ -92,6 +92,12 @@ function syncPlayButton(){
 audio.onplay=audio.onpause=audio.onended=syncPlayButton;
 $('reset').onclick=()=>{audio.currentTime=0};
 $('play').onclick=()=>audio.paused||audio.ended?playMelody():audio.pause();
+document.addEventListener('keydown',event=>{
+ if(event.key!==' '||event.altKey||event.ctrlKey||event.metaKey||event.shiftKey||event.isComposing)return;
+ if(event.target!==document.body&&event.target!==$('play'))return;
+ event.preventDefault();
+ if(!event.repeat)$('play').click();
+});
 async function playMelody(){
  if(!current)return;
  if(!audio.src)audio.src=tunes.get(current);
