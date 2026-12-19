@@ -9,7 +9,9 @@ button,input,textarea,select{font:inherit;color:inherit;border:1px solid #ccc9bc
 button{cursor:pointer;font-weight:600}button:hover{filter:brightness(.94)}
 section{text-align:center;background:#164942;color:white;border-radius:18px;padding:26px 14px 14px}
 h2{font-size:clamp(26px,6vw,38px);overflow-wrap:anywhere;margin-bottom:22px}
-#play{width:100%;max-width:190px;background:#ffcf88;color:#173b36;border-color:transparent}
+.controls{display:flex;justify-content:center;gap:10px;flex-wrap:wrap}
+#reset{background:transparent;border-color:#80a6a0}
+#play{flex:1;max-width:190px;background:#ffcf88;color:#173b36;border-color:transparent}
 details{margin-top:7px}summary{cursor:pointer;padding:9px;color:#e5efea;font-size:15px}
 textarea{width:100%;color:#183d39;font:clamp(13px,3.8vw,16px)/1.5 monospace;resize:vertical}
 .row{margin:22px 0 12px}input{flex:1;min-width:0}small{color:#536965}
@@ -22,7 +24,10 @@ footer{margin-top:20px;font-size:14px;color:#536965}
 <header><h1><span>♫</span> Tune book</h1></header>
 <section>
 <h2 id="title"></h2>
+<div class="controls">
+<button id="reset" title="Back to the start">↤ Reset</button>
 <button id="play">▶ Play melody</button>
+</div>
 <details id="panel"><summary>Chords</summary><textarea readonly rows="7" id="chords" aria-label="Chords"></textarea></details>
 </section>
 <div class="row"><input type="search" id="search" aria-label="Search tunes" placeholder="Find a tune"><select id="key" aria-label="Filter by key"></select></div>
@@ -50,7 +55,7 @@ function list(){
  btn.textContent=name;
  if(k){let badge=document.createElement('b');badge.textContent=k;btn.append(badge)}
  btn.setAttribute('aria-current',s===current);
- btn.onclick=()=>{selectTune(s);window.scrollTo(0,0)};
+ btn.onclick=()=>{selectTune(s);playMelody();window.scrollTo(0,0)};
  return btn;
  }));
 }
@@ -66,12 +71,17 @@ function syncPlayButton(){
  $('play').textContent=audio.paused||audio.ended?'▶ Play melody':'Ⅱ Pause';
 }
 audio.onplay=audio.onpause=audio.onended=syncPlayButton;
-$('play').onclick=async()=>{
- if(!audio.paused)return audio.pause();
- const src=tunes.get(current);
- if(!audio.src)audio.src=src;
- try{await audio.play()}catch(e){if(e.name!=='AbortError')alert('This browser could not play the recording.')}
-};
+$('reset').onclick=()=>{audio.currentTime=0};
+$('play').onclick=()=>audio.paused||audio.ended?playMelody():audio.pause();
+async function playMelody(){
+ if(!current)return;
+ if(!audio.src)audio.src=tunes.get(current);
+ try{await audio.play()}catch(e){
+  if(e.name==='AbortError')return;
+  syncPlayButton();
+  if(e.name!=='NotAllowedError')alert('This browser could not play the recording.');
+ }
+}
 async function load(){
  if(location.hash)history.replaceState(null,'','/');
  const response=await fetch('/library');

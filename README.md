@@ -1,6 +1,6 @@
 # [Tune Book](https://tunes.jcb1973.dev)
 
-Choose a fiddle tune by title or key. Play the melody to check your memory. Open Chords for suggested A and B parts.
+Search by title or key, then select a tune to play it. Reset takes you back to the start without changing whether the tune is playing or paused. Open Chords for suggested A and B parts.
 
 ## Run locally
 
