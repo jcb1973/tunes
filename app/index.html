@@ -5,16 +5,21 @@
 *{box-sizing:border-box}body{margin:auto;padding:20px 16px 50px;max-width:680px;background:#faf7ef;color:#183d39;font:16px system-ui,sans-serif}
 header,.row{display:flex;align-items:center;gap:10px}header{justify-content:space-between;margin-bottom:18px}
 h1,h2{font-family:Georgia,serif;margin:0;font-weight:normal;letter-spacing:-.03em}h1{font-size:30px}h1 span{color:#ae482a}
-button,input,textarea,select{font:inherit;color:inherit;border:1px solid #ccc9bc;border-radius:10px;background:#fffcf6;padding:10px 12px;min-height:44px}
+button,#search,textarea,select{font:inherit;color:inherit;border:1px solid #ccc9bc;border-radius:10px;background:#fffcf6;padding:10px 12px;min-height:44px}
 button{cursor:pointer;font-weight:600}button:hover{filter:brightness(.94)}
-section{text-align:center;background:#164942;color:white;border-radius:18px;padding:26px 14px 14px}
+.player{position:sticky;top:0;z-index:1;background:#faf7ef;padding:8px 0;max-height:70dvh;overflow:auto}
+section{text-align:center;background:#164942;color:white;border-radius:18px;padding:18px 14px 6px}
 h2{font-size:clamp(26px,6vw,38px);overflow-wrap:anywhere;margin-bottom:22px}
 .controls{display:flex;justify-content:center;gap:10px;flex-wrap:wrap}
 #reset{background:transparent;border-color:#80a6a0}
 #play{flex:1;max-width:190px;background:#ffcf88;color:#173b36;border-color:transparent}
-details{margin-top:7px}summary{cursor:pointer;padding:9px;color:#e5efea;font-size:15px}
+.options{display:grid;grid-template-columns:1fr 1fr;margin-top:4px;color:#e5efea;font-size:15px}
+details{grid-area:1/1/2/3}summary{cursor:pointer;width:50%;padding:12px 0}
+.options label{grid-area:1/2;align-self:start;display:flex;align-items:center;justify-content:center;gap:7px;min-height:44px;cursor:pointer}
+#autoplay{width:17px;height:17px;margin:0;accent-color:#ffcf88;cursor:pointer}
 textarea{width:100%;color:#183d39;font:clamp(13px,3.8vw,16px)/1.5 monospace;resize:vertical}
-.row{margin:22px 0 12px}input{flex:1;min-width:0}small{color:#536965}
+.row{margin:14px 0 12px}#search{flex:1;min-width:0}small{color:#536965}
+.row>*,#list button{scroll-margin-top:var(--player-height)}
 #list{margin-top:8px}#list button{display:flex;width:100%;align-items:center;text-align:left;background:transparent;border:0;border-top:1px solid #dedacc;border-radius:0;font-weight:500;gap:12px;padding:12px 10px;overflow-wrap:anywhere}
 #list button:hover,#list [aria-current=true]{background:#e5eee7}
 b{margin-left:auto;background:#ede8db;border-radius:6px;min-width:32px;text-align:center;padding:3px 6px;font-size:14px}
@@ -22,14 +27,19 @@ b{margin-left:auto;background:#ede8db;border-radius:6px;min-width:32px;text-alig
 footer{margin-top:20px;font-size:14px;color:#536965}
 </style>
 <header><h1><span>♫</span> Tune book</h1></header>
+<div class="player">
 <section>
 <h2 id="title"></h2>
 <div class="controls">
 <button id="reset" title="Back to the start">↤ Reset</button>
 <button id="play">▶ Play melody</button>
 </div>
+<div class="options">
 <details id="panel"><summary>Chords</summary><textarea readonly rows="7" id="chords" aria-label="Chords"></textarea></details>
+<label><input id="autoplay" type="checkbox" checked>Autoplay?</label>
+</div>
 </section>
+</div>
 <div class="row"><input type="search" id="search" aria-label="Search tunes" placeholder="Find a tune"><select id="key" aria-label="Filter by key"></select></div>
 <small id="count"></small>
 <div id="list"></div>
@@ -37,6 +47,15 @@ footer{margin-top:20px;font-size:14px;color:#536965}
 <audio id="audio" preload="none"></audio>
 <script>
 const $=id=>document.getElementById(id), audio=$('audio'), search=$('search'), key=$('key');
+const autoplay=$('autoplay');
+try{autoplay.checked=localStorage.getItem('tunes.autoplay')!=='false'}catch{}
+autoplay.onchange=()=>{
+ try{localStorage.setItem('tunes.autoplay',String(autoplay.checked))}catch{}
+};
+// Keep keyboard focus clear of the player as the title and chords change height.
+new ResizeObserver(([entry])=>{
+ document.documentElement.style.setProperty('--player-height',entry.target.offsetHeight+'px');
+}).observe(document.querySelector('.player'));
 const tunes=new Map(),notes=new Map();
 let current,visible=[];
 const fold=s=>s.toLowerCase().replace(/['’]/g,'');
@@ -55,7 +74,7 @@ function list(){
  btn.textContent=name;
  if(k){let badge=document.createElement('b');badge.textContent=k;btn.append(badge)}
  btn.setAttribute('aria-current',s===current);
- btn.onclick=()=>{selectTune(s);playMelody();window.scrollTo(0,0)};
+ btn.onclick=()=>{selectTune(s);if(autoplay.checked)playMelody()};
  return btn;
  }));
 }
