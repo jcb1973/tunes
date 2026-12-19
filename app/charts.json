@@ -14,5 +14,6 @@
   "Salt Creek (A)": "A\n| A   | A D | G   | G E |\n| A   | A D | G   | E A |\n\nB\n| A   | A   | G   | G   |\n| A   | A   | G   | E A |",
   "St Annes Reel (D)": "A\n| D   | D   | G   | D   |\n| D   | D   | G A | D   |\n\nB\n| D   | Em  | A   | D   |\n| Bm  | Em  | A   | D   |",
   "Turkey in Straw (G)": "A\n| G   | G   | G   | D   |\n| G   | G   | G   | D G |\n\nB\n| G   | G   | C   | C   |\n| G   | G D | G   | D G |",
-  "Whiskey Before Breakfast (D)": "A\n| D   | D   | G D | A   |\n| D   | D   | G D | A D |\n\nB\n| D   | D   | Em  | A   |\n| D A | G D | G D | A D |"
+  "Whiskey Before Breakfast (D)": "A\n| D   | D   | G D | A   |\n| D   | D   | G D | A D |\n\nB\n| D   | D   | Em  | A   |\n| D A | G D | G D | A D |",
+  "Leather Britches (G)": "A\n| G   | G   | G   | D G |\n| G   | G   | C   | D G |\n\nB\n| G   | G   | G   | D G |\n| G   | G   | C   | D G |"
 }
