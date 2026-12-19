@@ -3,14 +3,13 @@
 <title>Tune book</title>
 <style>
 *{box-sizing:border-box}body{margin:auto;padding:20px 16px 50px;max-width:680px;background:#faf7ef;color:#183d39;font:16px system-ui,sans-serif}
-header,nav,.row{display:flex;align-items:center;gap:10px}header{justify-content:space-between;margin-bottom:18px}
+header,.row{display:flex;align-items:center;gap:10px}header{justify-content:space-between;margin-bottom:18px}
 h1,h2{font-family:Georgia,serif;margin:0;font-weight:normal;letter-spacing:-.03em}h1{font-size:30px}h1 span{color:#ae482a}
 button,input,textarea,select{font:inherit;color:inherit;border:1px solid #ccc9bc;border-radius:10px;background:#fffcf6;padding:10px 12px;min-height:44px}
 button{cursor:pointer;font-weight:600}button:hover{filter:brightness(.94)}
 section{text-align:center;background:#164942;color:white;border-radius:18px;padding:26px 14px 14px}
 h2{font-size:clamp(26px,6vw,38px);overflow-wrap:anywhere;margin-bottom:22px}
-nav{justify-content:center}nav button{background:transparent;border-color:#80a6a0;flex:1;max-width:190px}
-#play{background:#ffcf88;color:#173b36;border-color:transparent}
+#play{width:100%;max-width:190px;background:#ffcf88;color:#173b36;border-color:transparent}
 details{margin-top:7px}summary{cursor:pointer;padding:9px;color:#e5efea;font-size:15px}
 textarea{width:100%;color:#183d39;font:clamp(13px,3.8vw,16px)/1.5 monospace;resize:vertical}
 .row{margin:22px 0 12px}input{flex:1;min-width:0}small{color:#536965}
@@ -23,7 +22,7 @@ footer{margin-top:20px;font-size:14px;color:#536965}
 <header><h1><span>♫</span> Tune book</h1></header>
 <section>
 <h2 id="title"></h2>
-<nav><button id="play">▶ Play melody</button><button id="random">Random tune</button></nav>
+<button id="play">▶ Play melody</button>
 <details id="panel"><summary>Chords</summary><textarea readonly rows="7" id="chords" aria-label="Chords"></textarea></details>
 </section>
 <div class="row"><input type="search" id="search" aria-label="Search tunes" placeholder="Find a tune"><select id="key" aria-label="Filter by key"></select></div>
@@ -46,7 +45,6 @@ function filters(){
 function list(){
  visible=[...tunes.keys()].filter(s=>fold(s).includes(fold(search.value.trim()))&&(!key.value||parts(s)[1]===key.value)).sort((a,b)=>a.localeCompare(b));
  $('count').textContent=visible.length===1?'1 tune':visible.length+' tunes';
- $('random').disabled=!visible.length;
  $('list').replaceChildren(...visible.map(s=>{
  const [name,k]=parts(s),btn=document.createElement('button');
  btn.textContent=name;
@@ -64,10 +62,6 @@ function selectTune(s){
 }
 function filter(){list();if(visible.length&&!visible.includes(current))selectTune(visible[0])}
 search.oninput=key.onchange=filter;
-$('random').onclick=()=>{
- const pool=visible.filter(s=>s!==current);
- selectTune(pool[Math.floor(Math.random()*pool.length)]||current);
-};
 function syncPlayButton(){
  $('play').textContent=audio.paused||audio.ended?'▶ Play melody':'Ⅱ Pause';
 }
