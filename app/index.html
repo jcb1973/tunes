@@ -9,7 +9,17 @@ button,#search,textarea,select{font:inherit;color:inherit;border:1px solid #ccc9
 button{cursor:pointer;font-weight:600}button:hover{filter:brightness(.94)}
 .player{position:sticky;top:0;z-index:1;background:#faf7ef;padding:8px 0;max-height:70dvh;overflow:auto}
 section{text-align:center;background:#164942;color:white;border-radius:18px;padding:18px 14px 6px}
-h2{font-size:clamp(26px,6vw,38px);overflow-wrap:anywhere;margin-bottom:22px}
+h2{font-size:clamp(26px,6vw,38px);overflow-wrap:anywhere;margin-bottom:10px}
+#instruments{display:inline-flex;border:1px solid #80a6a0;border-radius:12px;padding:3px;margin-bottom:14px}
+#instruments label{position:relative;cursor:pointer}
+#instruments input{position:absolute;opacity:0}
+#instruments span{display:block;min-width:100px;padding:10px 12px;border-radius:9px;font-size:15px}
+#instruments :checked+span{background:#e5eee7;color:#164942;font-weight:600}
+#instruments :focus-visible+span{outline:2px solid #ffcf88;outline-offset:1px}
+#instruments :disabled+span{opacity:.55;cursor:not-allowed}
+.availability{display:flex;align-items:center;justify-content:space-between}
+#instrumentFilter{font-size:14px}
+#list small{display:block;font-weight:400;margin-top:3px}
 .controls{display:flex;justify-content:center;gap:10px;flex-wrap:wrap}
 #reset{background:transparent;border-color:#80a6a0}
 #play{flex:1;max-width:190px;background:#ffcf88;color:#173b36;border-color:transparent}
@@ -19,7 +29,7 @@ details{grid-area:1/1/2/3}summary{cursor:pointer;width:50%;padding:12px 0}
 #autoplay{width:17px;height:17px;margin:0;accent-color:#ffcf88;cursor:pointer}
 textarea{width:100%;color:#183d39;font:clamp(13px,3.8vw,16px)/1.5 monospace;resize:vertical}
 .row{margin:14px 0 12px}#search{flex:1;min-width:0}small{color:#536965}
-.row>*,#list button{scroll-margin-top:var(--player-height)}
+.row>*,#instrumentFilter,#list button{scroll-margin-top:var(--player-height)}
 #list{margin-top:8px}#list button{display:flex;width:100%;align-items:center;text-align:left;background:transparent;border:0;border-top:1px solid #dedacc;border-radius:0;font-weight:500;gap:12px;padding:12px 10px;overflow-wrap:anywhere}
 #list button:hover,#list [aria-current=true]{background:#e5eee7}
 b{margin-left:auto;background:#ede8db;border-radius:6px;min-width:32px;text-align:center;padding:3px 6px;font-size:14px}
@@ -30,6 +40,10 @@ footer{margin-top:20px;font-size:14px;color:#536965}
 <div class="player">
 <section>
 <h2 id="title"></h2>
+<div id="instruments" role="radiogroup" aria-label="Instrument">
+<label><input type="radio" name="instrument" value="mandolin" disabled><span>Mandolin</span></label>
+<label><input type="radio" name="instrument" value="guitar" disabled><span>Guitar</span></label>
+</div>
 <div class="controls">
 <button id="reset" title="Back to the start">↤ Reset</button>
 <button id="play" title="Play or pause (Space)" aria-keyshortcuts="Space">▶ Play melody</button>
@@ -41,7 +55,12 @@ footer{margin-top:20px;font-size:14px;color:#536965}
 </section>
 </div>
 <div class="row"><input type="search" id="search" aria-label="Search tunes" placeholder="Find a tune"><select id="key" aria-label="Filter by key"></select></div>
+<div class="availability">
 <small id="count"></small>
+<select id="instrumentFilter" aria-label="Filter by instrument">
+<option value="">All instruments</option><option value="mandolin">Mandolin</option><option value="guitar">Guitar</option>
+</select>
+</div>
 <div id="list"></div>
 <footer>Suggested backup chords. Two chords in one bar share it equally.</footer>
 <audio id="audio" preload="none"></audio>
@@ -56,7 +75,21 @@ autoplay.onchange=()=>{
 new ResizeObserver(([entry])=>{
  document.documentElement.style.setProperty('--player-height',entry.target.offsetHeight+'px');
 }).observe(document.querySelector('.player'));
-const tunes=new Map(),notes=new Map();
+const tunes=new Map(),instrumentFilter=$('instrumentFilter');
+const instruments=[...document.querySelectorAll('#instruments input')];
+const names={mandolin:'Mandolin',guitar:'Guitar'};
+let preferred='mandolin',recording;
+try{if(localStorage.getItem('tunes.instrument')==='guitar')preferred='guitar'}catch{}
+function remember(instrument){
+ preferred=instrument;
+ try{localStorage.setItem('tunes.instrument',instrument)}catch{}
+}
+for(const radio of instruments)radio.onchange=()=>{
+ remember(radio.value);
+ if(instrumentFilter.value)instrumentFilter.value=preferred;
+ selectTune(current);
+ if(autoplay.checked)playMelody();
+};
 let current,visible=[];
 const fold=s=>s.toLowerCase().replace(/['’]/g,'');
 const parts=s=>s.match(/^(.*?)\s*\(([^()]+)\)$/)?.slice(1) || [s,''];
@@ -67,11 +100,18 @@ function filters(){
  key.value=old;
 }
 function list(){
- visible=[...tunes.keys()].filter(s=>fold(s).includes(fold(search.value.trim()))&&(!key.value||parts(s)[1]===key.value)).sort((a,b)=>a.localeCompare(b));
+ const query=fold(search.value.trim());
+ visible=[...tunes.keys()].filter(s=>fold(s).includes(query)
+  &&(!key.value||parts(s)[1]===key.value)
+  &&(!instrumentFilter.value||tunes.get(s).melodies.has(instrumentFilter.value))
+ ).sort((a,b)=>a.localeCompare(b));
  $('count').textContent=visible.length===1?'1 tune':visible.length+' tunes';
  $('list').replaceChildren(...visible.map(s=>{
  const [name,k]=parts(s),btn=document.createElement('button');
- btn.textContent=name;
+ const label=document.createElement('span'),available=document.createElement('small');
+ label.textContent=name;
+ available.textContent=[...tunes.get(s).melodies.keys()].map(i=>names[i]).join(' · ');
+ label.append(available);btn.append(label);
  if(k){let badge=document.createElement('b');badge.textContent=k;btn.append(badge)}
  btn.setAttribute('aria-current',s===current);
  btn.onclick=()=>{selectTune(s);if(autoplay.checked)playMelody()};
@@ -81,11 +121,28 @@ function list(){
 function selectTune(s){
  audio.pause();audio.removeAttribute('src');audio.load();
  syncPlayButton();
- current=s;$('title').textContent=s;$('panel').open=false;
- $('chords').value=notes.get(s)||'';list();
+ const {melodies,chords}=tunes.get(s);
+ const active=instrumentFilter.value||(melodies.has(preferred)?preferred:melodies.keys().next().value);
+ recording=melodies.get(active);
+ for(const radio of instruments){
+  radio.disabled=!melodies.has(radio.value);
+  radio.checked=radio.value===active;
+ }
+ if(current!==s)$('panel').open=false;
+ current=s;$('title').textContent=s;
+ $('chords').value=chords||'No chords yet.';list();
 }
-function filter(){list();if(visible.length&&!visible.includes(current))selectTune(visible[0])}
+function filter(){
+ list();
+ if(!visible.length)return;
+ if(!visible.includes(current))selectTune(visible[0]);
+ else if(instrumentFilter.value&&tunes.get(current).melodies.get(instrumentFilter.value)!==recording)selectTune(current);
+}
 search.oninput=key.onchange=filter;
+instrumentFilter.onchange=()=>{
+ if(instrumentFilter.value)remember(instrumentFilter.value);
+ filter();
+};
 function syncPlayButton(){
  $('play').textContent=audio.paused||audio.ended?'▶ Play melody':'Ⅱ Pause';
 }
@@ -94,13 +151,13 @@ $('reset').onclick=()=>{audio.currentTime=0};
 $('play').onclick=()=>audio.paused||audio.ended?playMelody():audio.pause();
 document.addEventListener('keydown',event=>{
  if(event.key!==' '||event.altKey||event.ctrlKey||event.metaKey||event.shiftKey||event.isComposing)return;
- if(event.target!==document.body&&event.target!==$('play'))return;
+ if(event.target!==document.body&&event.target!==$('play')&&!instruments.includes(event.target))return;
  event.preventDefault();
  if(!event.repeat)$('play').click();
 });
 async function playMelody(){
  if(!current)return;
- if(!audio.src)audio.src=tunes.get(current);
+ if(!audio.src)audio.src=recording;
  try{await audio.play()}catch(e){
   if(e.name==='AbortError')return;
   syncPlayButton();
@@ -111,11 +168,16 @@ async function load(){
  if(location.hash)history.replaceState(null,'','/');
  const response=await fetch('/library');
  const {rows}=await response.json();
- for(const {title,id,chords} of rows){
-  notes.set(title,chords||'No chords yet.');
-  tunes.set(title,'/audio/'+id);
+ for(const {title,id,chords,recordings} of rows){
+  const melodies=new Map();
+  for(const r of recordings??[{id,instrument:'mandolin',type:'melody'}]){
+   if(r.type==='melody'&&Object.hasOwn(names,r.instrument))melodies.set(r.instrument,'/audio/'+r.id);
+  }
+  if(melodies.size)tunes.set(title,{melodies,chords});
  }
- filters();selectTune([...tunes.keys()].sort()[0]);
+ filters();list();
+ const first=visible.find(s=>tunes.get(s).melodies.has(preferred))??visible[0];
+ if(first)selectTune(first);
 }
 load().catch(()=>$('title').textContent='Could not load tunes. Please reload.');
 </script></html>

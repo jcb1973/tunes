@@ -10,6 +10,7 @@ const root=fileURLToPath(new URL('../',import.meta.url));
 const inbox=process.env.TUNE_INBOX?fs.realpathSync(process.env.TUNE_INBOX):path.resolve(root);
 const book=new McpServer({name:'tune-book',version:'1.0.0'});
 const title=z.string().trim().min(1).max(120);
+const instrument=z.enum(['mandolin','guitar']);
 const chords=z.string().max(4000);
 const file=z.string().describe('Path returned by local_recordings');
 const target={id:z.string().uuid(),revision:z.number().int().positive()};
@@ -31,7 +32,7 @@ async function request(route,body){
   headers:{Authorization:'Bearer '+key,'Content-Type':'application/json'},
   method:body?'POST':'GET',body:body?JSON.stringify(body):undefined
  });
- if(res.status===409)throw Error('Duplicate title or stale revision. Refresh the library before retrying.');
+ if(res.status===409)throw Error('Duplicate title, recording conflict or stale revision. Refresh the library before retrying.');
  if(!res.ok)throw Error('Tune Book returned HTTP '+res.status);
  const data=await res.json();
  if(!body&&!data.editor)throw Error('Editing credential rejected');
@@ -49,22 +50,39 @@ function encode(file){
  if(audio.length<512)throw Error('No melody detected');
  return audio.toString('base64');
 }
-tool('list_tunes','Read the live library including chord charts, IDs and revisions.',{search:z.string().optional()},async ({search=''})=>
+tool('list_tunes','Read the live library including available recordings, chord charts, IDs and revisions.',{search:z.string().optional()},async ({search=''})=>
  (await request('/library')).rows.filter(r=>fold(r.title).includes(fold(search))),true);
 tool('local_recordings','List source recordings in the inbox and published copies in mp3/.',{},async ()=>
  [inbox,path.join(root,'mp3')].flatMap(dir=>fs.existsSync(dir)?fs.readdirSync(dir)
   .filter(f=>/\.(mp3|m4a)$/i.test(f)).map(f=>dir===inbox?f:'mp3/'+f):[]),true);
 const live=' Changes the public library. Ask John before live changes.';
-tool('add_tune','Trim both ends, convert to MP3 and publish with Title (Key) and optional backup chords.'+live,
- {file,title,chords:chords.optional()},({file,title,chords=''})=>request('/edit',{title,chords,mp3:encode(file)}));
+tool('add_tune','Publish the first melody for a new Title (Key). For an existing entry use add_recording.'+live,
+ {file,title,instrument:instrument.optional(),chords:chords.optional()},async ({file,title,instrument='mandolin',chords=''})=>{
+  const {rows}=await request('/library');
+  if(instrument!=='mandolin'&&!rows[0]?.recordings)throw Error('Upgrade the library service before publishing guitar.');
+  return request('/edit',{title,chords,instrument,mp3:encode(file)});
+ });
 function edit(name,description,fields,update){
  tool(name,description+' Use the ID and revision from list_tunes.'+live,{...target,...fields},async args=>{
   const row=(await request('/library')).rows.find(r=>r.id===args.id&&r.revision===args.revision);
   if(!row)throw Error('Tune changed or missing. Refresh the library.');
-  return request('/edit',{...row,...update(args)});
+  return request('/edit',{id:row.id,revision:row.revision,title:row.title,chords:row.chords,...update(args,row)});
  });
 }
 edit('set_chords','Replace the backup chord chart.',{chords},({chords})=>({chords}));
 edit('rename_tune','Change title or displayed key. No audio transposition.',{title},({title})=>({title}));
-edit('replace_recording','Trim and replace the audio, keeping title and chords.',{file},({file})=>({mp3:encode(file)}));
+function recording(action){
+ return ({file,instrument},row)=>{
+  if(!row.recordings)throw Error('Upgrade the library service before editing recordings.');
+  const melodies=row.recordings.filter(r=>r.type==='melody');
+  if(!instrument&&melodies.length===1)instrument=melodies[0].instrument;
+  if(!instrument)throw Error('Choose an instrument.');
+  const exists=melodies.some(r=>r.instrument===instrument);
+  if(action==='add'&&exists)throw Error('Melody exists. Use replace_recording.');
+  if(action==='replace'&&!exists)throw Error('No such melody. Use add_recording.');
+  return {instrument,action,mp3:encode(file)};
+ };
+}
+edit('add_recording','Add another instrument’s melody in the same key, sharing the chart.',{file,instrument},recording('add'));
+edit('replace_recording','Replace only the selected instrument’s melody.',{file,instrument:instrument.optional()},recording('replace'));
 await book.connect(new StdioServerTransport());
